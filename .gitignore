@@ -1,0 +1,8 @@
+work/
+*.nes
+*.fds
+*.xdelta
+*.ttf
+*.bdf
+*.state
+__pycache__/
