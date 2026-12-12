@@ -181,10 +181,11 @@ assert len(COMBOS) <= FONTB - COMBO0
 
 
 # ---- dictionary UI labels: copy of kana bank $08 -> 1KB bank $FF with Korean label tiles ----
-DIC_BANK = 0xFF
+DIC_BANK = 0xF9   # $FF must stay = orig $7F (game writes bank $FF, wraps on 128KB)
 DIC_TILES = {'다': 0x86, '음': 0x87, '이': 0x88, '전': 0x89, '끝': 0x8B, '내': 0x8C, '기': 0x8E, '목': 0x8F, '차': 0x91, '로': 0x92}
 def build_dic(rom):
     assert FONTB * 4 + ((NGLYPH + 63) // 64) * 4 <= DIC_BANK, 'font overlaps dic bank'
+    rom.chr[0xFF * 1024:0x100 * 1024] = rom.chr[0x7F * 1024:0x80 * 1024]
     rom.chr[DIC_BANK * 1024:(DIC_BANK + 1) * 1024] = rom.chr[8 * 1024:9 * 1024]
     f = ImageFont.truetype(*SMALL_FONT)
     def put(t, im):
@@ -341,7 +342,7 @@ for _a, _t in KFIX:
 title_asm += 'kfl: .db ' + ','.join('$%02X' % v for v in kfl) + ',$00,$00' + chr(10) + 'kfd: .db ' + ','.join('$%02X' % v for v in kfd) + chr(10)
 title_asm += 'kstr: .db ' + ','.join('$%02X' % v for v in kt_) + chr(10) + 'kstrx: .db ' + ','.join('$%02X' % v for v in ke_) + chr(10)
 combos_asm = title_asm + jong_asm + 'combos: .db ' + ','.join('$%02X,$%02X,$%02X,$%02X,%d' % (t + (COMBO0 + i,)) for i, t in enumerate(COMBOS)) + ',$FF\n'
-syms.update(SG1T=(gid['s마'] & 63) * 4 + 2, SG2T=(gid['s리'] & 63) * 4 + 2, SG1B=FONTB + (gid['s마'] >> 6), SG2B=FONTB + (gid['s리'] >> 6), FONTB=FONTB, HALFN=HALFN, DIG0=gid['0'], ARROWT=(gid['▼'] & 63) * 4, TXB0=TXB0)
+syms.update(SG1T=(gid['s마'] & 63) * 4 + 2, SG2T=(gid['s리'] & 63) * 4 + 2, SG1B=FONTB + (gid['s마'] >> 6), SG2B=FONTB + (gid['s리'] >> 6), FONTB=FONTB, DICB=DIC_BANK, HALFN=HALFN, DIG0=gid['0'], ARROWT=(gid['▼'] & 63) * 4, TXB0=TXB0)
 assert gid['▼'] < 64 and all(gid[str(d)] == gid['0'] + d for d in range(10)), 'digits must be consecutive'
 s = build_core(rom, extra_asm=ENGINE_VARS + ENGINE_ASM + combos_asm, extra_syms=syms,
                nmi_hook='', nmiadj=-5, irqadj=4)

@@ -99,7 +99,7 @@ nhd0:     LDA #0
           BEQ nhd
 nhd1:     LDA dicf
           BEQ nhd
-          LDA #$FF
+          LDA #DICB
           STA $016F
 nhd:      LDA lmode
           BEQ nhm
@@ -372,7 +372,10 @@ wa4:      STA winst
           CLC
           ADC #2
           STA winen
+          LDA rcdirty
+          BEQ wa_q
           JMP RowCombos
+wa_q:     RTS
 ; RowInit: row p4 -> exsh=0, ExRAM=0, rowcombo=0
 RowInit:  JSR RowPtr
           LDY #31
@@ -383,6 +386,8 @@ ri1:      STA ($00),Y
           BPL ri1
           LDX p4
           STA rowcombo,X
+          LDA #1
+          STA rcdirty
           RTS
 ; RowPtr: row in p4 -> $00/$01 = EXSH+row*32, $0E/$0F = $5C00+row*32
 RowPtr:   LDA p4
@@ -413,7 +418,36 @@ RowCombos: LDA winr0
           CMP #$FF
           BNE rc0
           RTS
-rc0:      LDX #0
+; skip when inputs (bank shadows, splits, window rows) unchanged: Fletcher-16 over them
+rc0:      STA rh0
+          LDA winr1
+          STA rh1
+          LDX #34
+rh_l:     LDA $016D,X
+          CPX #31
+          BCC rh_a
+          LDA splitl-31,X
+rh_a:     ADC rh0
+          STA rh0
+          ADC rh1
+          STA rh1
+          DEX
+          BPL rh_l
+          LDA rh1
+          CMP rcs1
+          STA rcs1
+          BNE rc_go
+          LDA nsplit
+          EOR rh0
+          CMP rcs0
+          STA rcs0
+          BNE rc_go
+          LDA rcdirty
+          BNE rc_go
+          RTS
+rc_go:    LDA #0
+          STA rcdirty
+          LDX #0
 rc1:      STX p0
           LDA regoff,X
           TAY
@@ -439,17 +473,7 @@ rc_nx:    TXA
           ADC #5
           TAX
           JMP rc_lp
-rc_def:   LDA $0169,Y
-          STA dbgt
-          LDA $016A,Y
-          STA dbgt+1
-          LDA $016B,Y
-          STA dbgt+2
-          LDA $016C,Y
-          STA dbgt+3
-          LDA p0
-          STA dbgt+4
-          LDA combos+4
+rc_def:   LDA combos+4
 rc_set:   LDX p0
           STA ck,X
           INX
@@ -2107,8 +2131,6 @@ qto   = $7ECB
 
 ENGINE_ASM += r'''
 ; ---- NMI timing helpers ----
-IrqPre:   LDA $32
-          BEQ ipr1
 IrqSetup: LDA $30
           JSR IrqLo
           LDA $31
@@ -2154,6 +2176,11 @@ qsz = $7ECD
 dicf = $7ECE
 titf = $7ECF
 titv = $7EC9
+rh0 = $7F40
+rh1 = $7F41
+rcs0 = $7F42
+rcs1 = $7F43
+rcdirty = $7F44
 QTH = 40
 '''
 

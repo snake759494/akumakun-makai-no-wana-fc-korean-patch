@@ -218,7 +218,6 @@ rs_none:  LDA #$00
 
 IrqVec:   PHA
           LDA $5204
-          STA dbg5204
           LDA curev
           STA curline
           LDA gcnt
