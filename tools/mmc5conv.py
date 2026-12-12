@@ -64,6 +64,8 @@ IRQ_SITES = {(7, 0xC25F): 'IrqLo', (7, 0xC264): 'IrqHi', (7, 0xC269): 'IrqEn', (
              (7, 0xD557): 'IrqLo', (7, 0xD55D): 'IrqHi', (7, 0xD562): 'IrqEn',
              (7, 0xD594): 'IrqLo', (7, 0xD59A): 'IrqHi', (7, 0xD59F): 'IrqEn'}
 
+M2DLY = 11
+M2CNT = 0x32E4
 CORE_ASM = r'''
 ; ---------------- MMC5 glue (lives in PRG-RAM) ----------------
 SetMirY:  PHP
@@ -449,4 +451,20 @@ def apply_patches(rom, s):
 ''' % (0x80 | INITBANK * 2))
     assert len(stub) <= 0xFFE0 - 0xFFB6
     rom.wr(7, 0xFFB6, stub)
+    # mode-2 IRQ (room with status bar): 2nd split delayed half a line so the $2006 write
+    # does not straddle dot 256 (1-line jitter), counter +2 lines to match original position
+    m2, _ = assemble('''
+.org $FFCD
+        LDA $2F
+        BNE m2d
+        JMP $D591
+m2d:    LDY #M2DLY
+m2l:    DEY
+        BNE m2l
+        JMP $D5C5
+'''.replace('M2DLY', '%d' % M2DLY))
+    assert 0xFFCD + len(m2) <= 0xFFE0 and len(stub) <= 0xFFCD - 0xFFB6
+    rom.wr(7, 0xFFCD, m2)
+    rom.wr(7, 0xD4E9 + 4, bytes([0xCD, 0xFF]))
+    rom.wr(7, 0xFFE8, bytes([M2CNT & 0xFF, M2CNT >> 8]))
     rom.wr(7, 0xFFFA, bytes([s['NmiVec'] & 0xFF, s['NmiVec'] >> 8, 0xB6, 0xFF, s['IrqVec'] & 0xFF, s['IrqVec'] >> 8]))

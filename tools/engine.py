@@ -372,8 +372,18 @@ wa4:      STA winst
           CLC
           ADC #2
           STA winen
+          LDA winr0
+          CMP lwr0
+          BNE wa_g
+          LDA winr1
+          CMP lwr1
+          BNE wa_g
           LDA rcdirty
           BEQ wa_q
+wa_g:     LDA winr0
+          STA lwr0
+          LDA winr1
+          STA lwr1
           JMP RowCombos
 wa_q:     RTS
 ; RowInit: row p4 -> exsh=0, ExRAM=0, rowcombo=0
@@ -381,7 +391,6 @@ RowInit:  JSR RowPtr
           LDY #31
           LDA #0
 ri1:      STA ($00),Y
-          STA ($0E),Y
           DEY
           BPL ri1
           LDX p4
@@ -418,33 +427,7 @@ RowCombos: LDA winr0
           CMP #$FF
           BNE rc0
           RTS
-; skip when inputs (bank shadows, splits, window rows) unchanged: Fletcher-16 over them
-rc0:      STA rh0
-          LDA winr1
-          STA rh1
-          LDX #34
-rh_l:     LDA $016D,X
-          CPX #31
-          BCC rh_a
-          LDA splitl-31,X
-rh_a:     ADC rh0
-          STA rh0
-          ADC rh1
-          STA rh1
-          DEX
-          BPL rh_l
-          LDA rh1
-          CMP rcs1
-          STA rcs1
-          BNE rc_go
-          LDA nsplit
-          EOR rh0
-          CMP rcs0
-          STA rcs0
-          BNE rc_go
-          LDA rcdirty
-          BNE rc_go
-          RTS
+rc0:
 rc_go:    LDA #0
           STA rcdirty
           LDX #0
@@ -2176,11 +2159,13 @@ qsz = $7ECD
 dicf = $7ECE
 titf = $7ECF
 titv = $7EC9
-rh0 = $7F40
-rh1 = $7F41
-rcs0 = $7F42
-rcs1 = $7F43
+
+
+
+
 rcdirty = $7F44
+lwr0 = $7F45
+lwr1 = $7F46
 QTH = 40
 '''
 

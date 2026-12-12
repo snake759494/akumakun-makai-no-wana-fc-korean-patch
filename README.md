@@ -14,7 +14,7 @@
 2. xdeltaUI 같은 도구로 xdelta를 적용합니다. (Patch = xdelta, Source File = 원본 롬, Output File = 새 파일명)
    - 명령줄:
      ```
-     xdelta3 -d -s "Akuma-kun - Makai no Wana (Japan).nes" Akumakun_Makai_no_Wana_KO_v1.1.xdelta "Akuma-kun - Makai no Wana (Korean).nes"
+     xdelta3 -d -s "Akuma-kun - Makai no Wana (Japan).nes" Akumakun_Makai_no_Wana_KO_v1.2.xdelta "Akuma-kun - Makai no Wana (Korean).nes"
      ```
 3. 만들어진 `.nes` 를 **MMC5(매퍼 5)를 지원하는** 에뮬레이터(Mesen, BizHawk, FCEUX, puNES 등)에서 실행합니다. (매퍼 16 → MMC5로 바꾸고 롬이 512KB로 늘어납니다.)
 
@@ -23,11 +23,11 @@
 | 원본 롬 크기 | 262,160 바이트 (헤더 포함) |
 | 원본 롬 MD5 | `3e9e113ef095cce3864c6a6c9876ff03` |
 | 원본 롬 SHA-1 | `560a4e4cd2aa15e7526d581f3eb5a5f9be64f22e` |
-| xdelta 크기 | 30,588 바이트 |
-| xdelta SHA-256 | `9f28320a0cfcf6b6fe70a6d146a7a3009cce2267f2a27ed423a171ebacebfe45` |
+| xdelta 크기 | 30,599 바이트 |
+| xdelta SHA-256 | `70a7096e2f8336fc108ec72428a4f0d15071f5827af786eeb845bff33f2d4a90` |
 | 결과 롬 크기 | 524,304 바이트 |
-| 결과 롬 MD5 | `a14c2c2eb9b08c18e5ab94795fa5fc55` |
-| 결과 롬 SHA-256 | `3d7c76fa5aa7891dd678bda51315450fce2a3d3a84ade61f7537035f7812bbe5` |
+| 결과 롬 MD5 | `e2610173a5daea3e1256321293952022` |
+| 결과 롬 SHA-256 | `6b472e03baf5e3d791ffc3cc1b068958687e40dd4c32891d7d173667dc54096f` |
 
 ## 주의
 - 원본에서 만든 **상태저장(세이브 스테이트)** 은 불러오지 마세요. 매퍼와 코드 배치가 달라 멈추거나 화면이 깨집니다.
