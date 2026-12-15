@@ -1,14 +1,14 @@
 {
-  "version": "v1.2",
+  "version": "v1.3",
   "game": "Akuma-kun - Makai no Wana (Japan)",
   "patches": [
     {
-      "xdelta": "Akumakun_Makai_no_Wana_KO_v1.2.xdelta",
+      "xdelta": "Akumakun_Makai_no_Wana_KO_v1.3.xdelta",
       "xdelta_hash": {
-        "size": 30599,
-        "md5": "b538eebfe84e97c6a5409a2c2f7075d6",
-        "sha1": "f709198a55259be6e9a8c3af7662d1108491c224",
-        "sha256": "70a7096e2f8336fc108ec72428a4f0d15071f5827af786eeb845bff33f2d4a90"
+        "size": 30741,
+        "md5": "7f6025ec28c7d84cd25b1768021b6c09",
+        "sha1": "da28c21e32df7b61b81626fe3d3ecebb7e63d099",
+        "sha256": "686472aa66810fc6dfa429361809748cc4c9ec6758d89611b098fad26c5d065d"
       },
       "source": {
         "size": 262160,
@@ -18,9 +18,9 @@
       },
       "result": {
         "size": 524304,
-        "md5": "e2610173a5daea3e1256321293952022",
-        "sha1": "40e117a9d1fb0659f6e4f78072cbd15ce2fc64bc",
-        "sha256": "6b472e03baf5e3d791ffc3cc1b068958687e40dd4c32891d7d173667dc54096f"
+        "md5": "8b7b97efd9053f6d7167c926d93254a8",
+        "sha1": "85d6db0de4ad7a7b1ee547638d596343d4d2bcf1",
+        "sha256": "3f5b91087d9779bbc1acf310be16998aff04a12cd303fcb3167cc22a4dc54bae"
       }
     }
   ]

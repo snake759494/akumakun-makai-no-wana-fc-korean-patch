@@ -383,6 +383,7 @@ icp:      LDA ($00),Y
           LDA #$00
           TAY
 icl:      STA $7E00,Y
+          STA $7F00,Y
           INY
           BNE icl
           LDA #$FF
@@ -391,9 +392,7 @@ icl:      STA $7E00,Y
           STA winen
           STA $7E7C
           STA $7E7D
-          LDA #$80
-          STA $5115
-          RTS
+          JMP InitEnd      ; 뱅크를 바꾸는 순간 다음 명령이 다른 뱅크에서 읽히므로 WRAM에서 마무리
 '''
 
 def build_core(rom, extra_asm='', extra_syms=None, nmi_hook='NmiHook: RTS', nmiadj=0, irqadj=0):
@@ -403,10 +402,10 @@ def build_core(rom, extra_asm='', extra_syms=None, nmi_hook='NmiHook: RTS', nmia
     # NMIADJ may be negative; handle via expression constants
     ram, s = assemble(src, syms)
     print("RAM image end %04X" % (0x6000 + len(ram)))
-    if len(ram) > 0x1600:
+    if len(ram) > 0x1700:
         raise Exception('RAM code too big %d' % len(ram))
     pages = (len(ram) + 255) // 256
-    init, s2 = assemble(VARS + INIT_ASM, {'RAMPAGES': pages})
+    init, s2 = assemble(VARS + INIT_ASM, {'RAMPAGES': pages, 'InitEnd': s['InitEnd']})
     base = INITBANK * 0x4000
     rom.prg[base + 1:base + 1 + len(init)] = init
     rom.prg[base + 0x100:base + 0x100 + len(ram)] = ram

@@ -49,7 +49,7 @@ j0      = $7EAC
 j1      = $7EAD
 exl     = $7E40
 EXSH    = $7800
-PBUF    = $7600
+PBUF    = $7700
 '''
 
 ENGINE_ASM = r'''
@@ -434,6 +434,38 @@ rc_go:    LDA #0
 rc1:      STX p0
           LDA regoff,X
           TAY
+          LDA ck,X
+          BEQ rc_srch
+          TXA
+          ASL A
+          ASL A
+          TAX
+          LDA $0169,Y
+          CMP rbc,X
+          BNE rc_srch
+          LDA $016A,Y
+          CMP rbc+1,X
+          BNE rc_srch
+          LDA $016B,Y
+          CMP rbc+2,X
+          BNE rc_srch
+          LDA $016C,Y
+          CMP rbc+3,X
+          BNE rc_srch
+          LDX p0
+          JMP rc_have
+rc_srch:  LDA p0
+          ASL A
+          ASL A
+          TAX
+          LDA $0169,Y
+          STA rbc,X
+          LDA $016A,Y
+          STA rbc+1,X
+          LDA $016B,Y
+          STA rbc+2,X
+          LDA $016C,Y
+          STA rbc+3,X
           LDX #0
 rc_lp:    LDA combos,X
           CMP #$FF
@@ -459,7 +491,7 @@ rc_nx:    TXA
 rc_def:   LDA combos+4
 rc_set:   LDX p0
           STA ck,X
-          INX
+rc_have:  INX
           CPX nsplit
           BCC rc1
           BEQ rc1
@@ -1128,14 +1160,15 @@ dv_i7:    LDA #0
           STA e3
 di7:      LDA e3
           JSR Icon
-          LDA #0
-          LDX #0
-          JSR PutAX
           INC e3
           LDA e3
           CMP #6
-          BCC di7
-          RTS
+          BCS di8
+          LDA #0
+          LDX #0
+          JSR PutAX
+          JMP di7
+di8:      RTS
 
 ; ---- render one line ----
 Adv:      LDA $0E
@@ -1399,6 +1432,8 @@ savbk2  = $7EC6
 nrow    = $7EC7
 nq      = $7EC8
 NBUF    = $7ED0
+NBT     = $7ED0
+NBB     = $7EDC
 PNQ     = $7D00
 pnl     = $7EFD
 nsave   = $7EE8
@@ -1430,7 +1465,7 @@ NameB:    STY no_y
           STA nt_hi
 NmRun:    JSR NameOut
           ; restore regs/zp
-          LDX #15
+          LDX #4
 nr0:      LDA nsave,X
           STA $00,X
           DEX
@@ -1445,7 +1480,7 @@ NmPre:    JSR $C808
 NmPost:   STA nsa
           STX nsx
           STY nsy
-          LDX #15
+          LDX #4
 np0:      LDA $00,X
           STA nsave,X
           DEX
@@ -1521,19 +1556,7 @@ ip1:      LDY #0
 ip2:      LDA #0
           CPY no_n
           BCS ip4
-          TYA
-          ASL A
-          STY e5
-          TAY
-          LDA NBUF,Y
-          ORA NBUF+1,Y
-          BEQ ip3
-          LDA NBUF,Y
-          AND #$3F
-          ASL A
-          ASL A
-          ORA #2
-ip3:      LDY e5
+          LDA NBT,Y
 ip4:      STA $0604,X
           INX
           INY
@@ -1585,25 +1608,8 @@ ip6:      LDA p5
           LDA rowcombo-1,X
           STA e7
           LDY #0
-no_e1:    TYA
-          ASL A
-          TAX
-          LDA NBUF,X
-          ORA NBUF+1,X
-          BEQ no_e2
-          LDA NBUF+1,X
-          ASL A
-          ASL A
-          STA e5
-          LDA NBUF,X
-          ROL A
-          ROL A
-          ROL A
-          AND #$03
-          ORA e5
-          CLC
-          ADC #FONTB
-          JMP no_e3
+no_e1:    LDA NBB,Y
+          BNE no_e3
 no_e2:    LDA e6
 no_e3:    STA ($00),Y
           STA ($0E),Y
@@ -1624,7 +1630,35 @@ no_done:  PLA
           STA $03
           RTS
 
-SmallExp:
+SmallExp: LDX #0
+sc1:      LDA no_y
+          CMP scache,X
+          BNE sc2
+          LDA nt_lo
+          CMP scache+1,X
+          BNE sc2
+          LDA njl
+          ORA #$80
+          CMP scache+2,X
+          BNE sc2
+          LDA scache+3,X
+sc_c:     STA no_n
+          LDY #0
+sc3:      LDA scache+4,X
+          STA NBT,Y
+          LDA scache+16,X
+          STA NBB,Y
+          INX
+          INY
+          CPY #12
+          BCC sc3
+          RTS
+sc2:      TXA
+          CLC
+          ADC #28
+          TAX
+          CPX #112
+          BCC sc1
           LDA $8000
           STA savbk2
           LDA tbank
@@ -1673,7 +1707,69 @@ se2:
           STA tbank
           LDA savbk2
           JSR MapBank
-          RTS
+          LDA no_n
+          CMP #13
+          BCC sc6
+          LDA #12
+          STA no_n
+sc6:      LDA scptr
+          CLC
+          ADC #28
+          CMP #112
+          BCC sc4
+          LDA #0
+sc4:      STA scptr
+          TAX
+          LDA no_y
+          STA scache,X
+          LDA nt_lo
+          STA scache+1,X
+          LDA njl
+          ORA #$80
+          STA scache+2,X
+          LDA no_n
+          STA scache+3,X
+          ; glyph id -> tile / bank (blank = 0,0)
+          LDY #0
+sc5:      LDA #0
+          STA scache+4,X
+          STA scache+16,X
+          CPY no_n
+          BCS sc8
+          STY ki
+          TYA
+          ASL A
+          TAY
+          LDA NBUF,Y
+          ORA NBUF+1,Y
+          BEQ sc7
+          LDA NBUF+1,Y
+          ASL A
+          ASL A
+          STA kt
+          LDA NBUF,Y
+          ROL A
+          ROL A
+          ROL A
+          AND #3
+          ORA kt
+          CLC
+          ADC #FONTB
+          STA scache+16,X
+          LDA NBUF,Y
+          AND #$3F
+          ASL A
+          ASL A
+          ORA #2
+          STA scache+4,X
+sc7:      LDY ki
+sc8:      INX
+          INY
+          CPY #12
+          BCC sc5
+          LDX scptr
+          LDA no_n
+          JMP sc_c
 
 
 ; ===== battle list window ($0350) / mini popup ($0500): small Korean =====
@@ -1795,32 +1891,7 @@ kl6:      CLC
           LDY #0
 kl7:      CPY no_n
           BCS kl9
-          STY ki
-          TYA
-          ASL A
-          TAY
-          LDA NBUF,Y
-          ORA NBUF+1,Y
-          BEQ kl8
-          LDA NBUF+1,Y
-          ASL A
-          ASL A
-          STA kt
-          LDA NBUF,Y
-          ROL A
-          ROL A
-          ROL A
-          AND #3
-          ORA kt
-          CLC
-          ADC #FONTB
-          STA kt
-          LDA NBUF,Y
-          AND #$3F
-          ASL A
-          ASL A
-          ORA #2
-kl8:      LDY ki
+          LDA NBT,Y
           LDX kx0
           PHA
           LDA #0
@@ -1830,9 +1901,8 @@ kl8:      LDY ki
           LDX kw
           PLA
           STA $0350,X
-          BEQ kl8b
-          LDA kt
-kl8b:     STA KX3,X
+          LDA NBB,Y
+          STA KX3,X
           INC kw
           INY
           BNE kl7
@@ -2166,6 +2236,18 @@ titv = $7EC9
 rcdirty = $7F44
 lwr0 = $7F45
 lwr1 = $7F46
+scptr = $7F47
+scache = $7F50
+rbc = $7F30
+InitEnd:  LDA #$80
+          STA $5115
+          RTS
+ScrOff:   STA $2001
+          PHA
+          LDA #2
+          STA $5104
+          PLA
+          RTS
 QTH = 40
 '''
 
