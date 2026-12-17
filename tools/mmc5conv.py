@@ -89,7 +89,7 @@ smir2:    AND #$03
           PLA
           PLP
           RTS
-mirtab:   .db $44,$50,$00,$55
+mirtab:   .db $44,$50,$00,$55,$44,$50,$00,$55
 
 SetPrg:   PHP
           PHA
@@ -268,6 +268,20 @@ NmiVec:   PHA
           PHA
           LDA t3
           PHA
+          ; the game's cross-bank call ($C721) keeps its state in $18-$1D and is not reentrant:
+          ; an NMI in the middle of it (music uses it too) made the main code jump to garbage
+          LDA $18
+          PHA
+          LDA $19
+          PHA
+          LDA $1A
+          PHA
+          LDA $1B
+          PHA
+          LDA $1C
+          PHA
+          LDA $1D
+          PHA
           LDA $5204
           LDA #$02
           STA $5104
@@ -289,6 +303,18 @@ NmiVec:   PHA
           PHP
           JMP $C254
 nmi_ret:  JSR NmiPost
+          PLA
+          STA $1D
+          PLA
+          STA $1C
+          PLA
+          STA $1B
+          PLA
+          STA $1A
+          PLA
+          STA $19
+          PLA
+          STA $18
           PLA
           STA t3
           PLA
@@ -402,7 +428,7 @@ def build_core(rom, extra_asm='', extra_syms=None, nmi_hook='NmiHook: RTS', nmia
     # NMIADJ may be negative; handle via expression constants
     ram, s = assemble(src, syms)
     print("RAM image end %04X" % (0x6000 + len(ram)))
-    if len(ram) > 0x1700:
+    if len(ram) > 0x1800:
         raise Exception('RAM code too big %d' % len(ram))
     pages = (len(ram) + 255) // 256
     init, s2 = assemble(VARS + INIT_ASM, {'RAMPAGES': pages, 'InitEnd': s['InitEnd']})

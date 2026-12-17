@@ -14,7 +14,7 @@
 2. xdeltaUI 같은 도구로 xdelta를 적용합니다. (Patch = xdelta, Source File = 원본 롬, Output File = 새 파일명)
    - 명령줄:
      ```
-     xdelta3 -d -s "Akuma-kun - Makai no Wana (Japan).nes" Akumakun_Makai_no_Wana_KO_v1.3.xdelta "Akuma-kun - Makai no Wana (Korean).nes"
+     xdelta3 -d -s "Akuma-kun - Makai no Wana (Japan).nes" Akumakun_Makai_no_Wana_KO_v1.4.xdelta "Akuma-kun - Makai no Wana (Korean).nes"
      ```
 3. 만들어진 `.nes` 를 **MMC5(매퍼 5)를 지원하는** 에뮬레이터(Mesen, BizHawk, FCEUX, puNES 등)에서 실행합니다. (매퍼 16 → MMC5로 바꾸고 롬이 512KB로 늘어납니다.)
 
@@ -23,11 +23,11 @@
 | 원본 롬 크기 | 262,160 바이트 (헤더 포함) |
 | 원본 롬 MD5 | `3e9e113ef095cce3864c6a6c9876ff03` |
 | 원본 롬 SHA-1 | `560a4e4cd2aa15e7526d581f3eb5a5f9be64f22e` |
-| xdelta 크기 | 30,741 바이트 |
-| xdelta SHA-256 | `686472aa66810fc6dfa429361809748cc4c9ec6758d89611b098fad26c5d065d` |
+| xdelta 크기 | 31,506 바이트 |
+| xdelta SHA-256 | `42239c46be4c219bf3b5251c9d8d01f584ba0f19458e693909a7bda90c2e1fbd` |
 | 결과 롬 크기 | 524,304 바이트 |
-| 결과 롬 MD5 | `8b7b97efd9053f6d7167c926d93254a8` |
-| 결과 롬 SHA-256 | `3f5b91087d9779bbc1acf310be16998aff04a12cd303fcb3167cc22a4dc54bae` |
+| 결과 롬 MD5 | `ca33fa18b5ecfc01428ecd1b2fdbc08c` |
+| 결과 롬 SHA-256 | `a3349b5474230ec33cb8845e774dfc3c0a6278800a8ab58fa81cc1d160bb549b` |
 
 ## 주의
 - 원본이나 **이전 패치 버전**에서 만든 **상태저장(세이브 스테이트)** 은 불러오지 마세요. 매퍼와 코드 배치가 달라 멈추거나 화면이 깨집니다.
@@ -52,7 +52,8 @@ BizHawk에서 오프닝·타이틀, 인트로 대사, 월드맵·상태 화면, 
 | --- | --- |
 | ![인트로](docs/images/02_intro.png) | ![월드맵](docs/images/03_map.png) |
 | ![상태](docs/images/04_status.png) | ![전투 메뉴](docs/images/05_battle_menu.png) |
-| ![전투](docs/images/06_battle.png) | |
+| ![전투](docs/images/06_battle.png) | ![마법진 마법](docs/images/07_magic_list.png) |
+| ![소환 주문](docs/images/08_summon.png) | |
 
 ## 문서
 - [CHANGELOG.md](CHANGELOG.md) — 변경 기록

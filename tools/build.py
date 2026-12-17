@@ -1,7 +1,7 @@
 import sys, json, re, collections
 sys.path.insert(0, 'Y:/')
 from mmc5conv import *
-from engine import ENGINE_VARS, ENGINE_ASM
+from engine import ENGINE_VARS, ENGINE_ASM, BANK6_ASM, COLD_ASM
 from asm6502 import assemble
 from PIL import Image, ImageDraw, ImageFont
 
@@ -11,7 +11,7 @@ FONT_HALF = [('Y:/galmuri/Galmuri11.ttf', 12, 3), ('Y:/galmuri/Galmuri9.ttf', 10
 SMALL_FONT = ('Y:/galmuri/Galmuri7.ttf', 8)
 ORIG_TILE = dict(zip('0123456789', [0xC0,0xC1,0xC2,0xC3,0xC4,0xC5,0xD4,0xF3,0xF4,0xF5]))
 COMBO0 = 34        # first combo 4KB bank
-FONTB = 40 if __import__('os').environ.get('F40') else 48         # first font 4KB bank
+FONTB = 40 if __import__('os').environ.get('F40') else 49         # first font 4KB bank
 TXB0 = 8           # first text PRG bank
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'Y:/t2.nes'
 
@@ -74,6 +74,9 @@ KFIX = [(0x8685, '아무도 없어요!'), (0x868E, '이 이상은'), (0x8698, '�
         (0x86D4, '부를까요?'), (0x86DB, ' 네   아니오'), (0x8700, '귀환시킬까요?'), (0xA735, '다음 페이지')]
 for _i, (_a, _t) in enumerate(KFIX): names_tok['kf%d' % _i] = tokens('<' + _t + '>')
 for _i, _t in enumerate(KSTRS): names_tok['k%d' % _i] = tokens('<' + _t + '>')
+# 소환 주문 (원본은 5번 뱅크 $92E5/$92F4/$9303의 타일 묶음): (문구, 윗줄 행, 열)
+SPELLS = [('에로임엣사임', 13, 4), ('에로임엣사임', 13, 17), ('나는 구하고 호소하노라!', 15, 4)]
+for _i, _v in enumerate(SPELLS): names_tok['sp%d' % _i] = tokens(_v[0])
 names_tok['tt'] = tokens('<' + TITLE1 + TITLE2 + '>')
 SPEC8_TOK = tokens('10 20 30 30 20 20')
 
@@ -181,7 +184,7 @@ assert len(COMBOS) <= FONTB - COMBO0
 
 
 # ---- dictionary UI labels: copy of kana bank $08 -> 1KB bank $FF with Korean label tiles ----
-DIC_BANK = 0xF9   # $FF must stay = orig $7F (game writes bank $FF, wraps on 128KB)
+DIC_BANK = 0xFD   # $FF must stay = orig $7F (game writes bank $FF, wraps on 128KB)
 DIC_TILES = {'다': 0x86, '음': 0x87, '이': 0x88, '전': 0x89, '끝': 0x8B, '내': 0x8C, '기': 0x8E, '목': 0x8F, '차': 0x91, '로': 0x92}
 def build_dic(rom):
     assert FONTB * 4 + ((NGLYPH + 63) // 64) * 4 <= DIC_BANK, 'font overlaps dic bank'
@@ -197,6 +200,14 @@ def build_dic(rom):
     for ch, t in DIC_TILES.items():
         im = Image.new('L', (8, 8), 0); ImageDraw.Draw(im).text((0, 0), ch, font=f, fill=255); put(t, im)
     put(0x84, Image.new('L', (8, 8), 0))
+    # 전투 카드 아래 표시: クル -> 호출, カエル -> 귀환 (한글판에서 안 쓰는 작은 가타카나 타일 $E0-$E3 자리)
+    for i, ch in enumerate('호출귀환'):
+        im = Image.new('L', (8, 8), 0); ImageDraw.Draw(im).text((0, 0), ch, font=f, fill=255)
+        o = 9 * 1024 + (0x20 + i) * 16
+        for y in range(8):
+            rom.chr[o + y] = sum(0x80 >> x for x in range(8) if im.getpixel((x, y)) > 110)
+            rom.chr[o + 8 + y] = 0
+    rom.wr(6, 0xB56E, bytes([0, 0xE0, 0xE1, 0, 0, 0xE2, 0xE3, 0]), expect=[0, 0xCD, 0xD0, 0, 0, 0xCB, 0xC9, 0xD0])
     T = DIC_TILES
     pk = {0x58E5 + 4: [0] * 9 + [T['다'], T['음']],
           0x593B + 4: [T['이'], T['전'], 0] + [0] * 8,
@@ -208,7 +219,7 @@ def build_dic(rom):
 
 def build_combos(rom):
     # ---------- title subtitle sprites (bank $F8, tiles $C0-$C7 in sprite slot 3) ----------
-    TIT_BANK = 0xF8
+    TIT_BANK = 0xFC
     assert FONTB * 4 + ((NGLYPH + 63) // 64) * 4 <= TIT_BANK
     _tf = ImageFont.truetype('Y:/galmuri/Galmuri7.ttf', 8)
     for i, ch in enumerate('악마군마계의함정'):
@@ -332,7 +343,8 @@ t2 += [0] * (7 - len(t2)); e2 += [None] * (7 - len(e2))
 blob = [1, 0, 0x64, 0x20, 0, 7, 0, 0x84, 0x20] + t1 + [5, 0, 0x8E, 0x20, 0x70, 0x71, 0x72, 0x73, 0x71, 3, 0, 0xA6, 0x20, 0, 0, 0,
         0x12, 0, 0xC4, 0x20] + t2 + [0, 0, 0, 0x74, 0x75, 0x76, 0x71, 0x77, 0x76, 0x78, 0x79, 0, 0xFF]
 ex = [v if v is not None else 0 for v in e1] + [v if v is not None else 0 for v in e2]
-title_asm = 'tblob: .db ' + ','.join('$%02X' % v for v in blob) + chr(10) + 'tex: .db ' + ','.join('$%02X' % v for v in ex) + chr(10)
+title_asm = ''
+cold_data = 'tblob: .db ' + ','.join('$%02X' % v for v in blob) + chr(10) + 'tex: .db ' + ','.join('$%02X' % v for v in ex) + chr(10)
 kt_ = []; ke_ = []
 for _t in KSTRS:
     a_, e_ = _tt(_t); a_ += [0] * (10 - len(a_)); e_ += [None] * (10 - len(e_)); kt_ += a_; ke_ += [v or 0 for v in e_]
@@ -355,11 +367,34 @@ J = lambda a: bytes([0x20, s[a] & 0xFF, s[a] >> 8])
 # 화면을 끌 때 확장 속성 모드 해제 (모드 1이 남으면 $2007 CHR 읽기가 엉뚱한 뱅크를 읽음)
 rom.wr(7, 0xC337, J('ScrOff'), expect=[0x8D, 0x01, 0x20])
 rom.wr(7, 0xC3EF, J('ScrOff'), expect=[0x8D, 0x01, 0x20])
+_ext = {k: v for k, v in s.items() if isinstance(v, int)}
+b6, s6 = assemble('.org $BFAA\n' + BANK6_ASM, _ext)
+assert 0xBFAA + len(b6) <= 0xC000
+rom.wr(6, 0xBFAA, b6, expect=[0xFF] * len(b6))
+s['MagIdle'] = s6['MagIdle']
+_sp = []
+for _t, _r, _c in SPELLS:
+    tp = []; bt = []; ex_ = []
+    for ch in _t:
+        if ch == ' ': tp.append(0); bt.append(0); ex_.append(0); continue
+        g_ = gid[ch]; n_ = (g_ & 63) * 4
+        for k_ in range(2 if g_ >= HALFN else 1): tp.append(n_ + k_); bt.append(n_ + 2 + k_); ex_.append(FONTB + (g_ >> 6))
+    assert _c + len(tp) <= 29 and len(tp) <= 25, (_t, len(tp))
+    _sp.append((len(tp), _r * 32 + _c, tp, bt, ex_))
+for _i, (n_, a_, tp, bt, ex_) in enumerate(_sp): cold_data += 'spd%d: .db ' % _i + ','.join('%d' % v for v in [n_, a_ & 255, a_ >> 8] + tp + bt + ex_) + chr(10)
+cold_data += 'spl: .db <spd0,<spd1,<spd2' + chr(10) + 'sph: .db >spd0,>spd1,>spd2' + chr(10)
+cold, _ = assemble('.org $9A00\n' + COLD_ASM + cold_data, _ext)
+rom.prg[14 * 0x4000 + 0x1A00:14 * 0x4000 + 0x1A00 + len(cold)] = cold
+s['MagOpen'] = s6['MagOpen']
+rom.wr(6, 0xA5E3, J('MagOpen'), expect=[0x20, 0xD5, 0xA6])
+rom.wr(6, 0xA990, J('NameC'), expect=[0x20, 0x1A, 0xBF])
+rom.wr(6, 0xA5AA, J('MagIdle') + bytes([0xEA]), expect=[0xA9, 0x5B, 0xC5, 0x3D])
+for _a in (0x8C86, 0x8D2D): rom.wr(5, _a, J('SpellTxt'), expect=[0x20, 0x04, 0xC0])
 rom.wr(6, 0x8097, bytes([0x4C, s['NameA'] & 0xFF, s['NameA'] >> 8]), expect=[0x20, 0x3A, 0xC0])
 rom.wr(6, 0x80A8, bytes([0x4C, s['NameB'] & 0xFF, s['NameB'] >> 8]), expect=[0x20, 0x3D, 0xC0])
 rom.wr(6, 0x9013, J('EnemyCnt') + bytes([0x4C, 0x36, 0x90]), expect=[0x20, 0x01, 0xC0, 0xA9, 0x02, 0x20])
 rom.wr(7, 0xCFC8, bytes([0x20, s['TitleTxt'] & 0xFF, s['TitleTxt'] >> 8, 0x4C, 0xD6, 0xCF]))
-rom.wr(7, 0xC7E3, bytes([0x20, s['SetMirQ'] & 0xFF, s['SetMirQ'] >> 8]))
+rom.wr(7, 0xC7CC, bytes([0x4C, s['QUp'] & 0xFF, s['QUp'] >> 8]), expect=[0xAD, 0x02, 0x20])
 if not os.environ.get('NOQPAL'):
     rom.wr(7, 0xC25D, bytes([0xEA] * 15))
     rom.wr(7, 0xC27F, bytes([0xEA] * 3), expect=[0x8D, 0x14, 0x40])

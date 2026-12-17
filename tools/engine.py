@@ -49,7 +49,7 @@ j0      = $7EAC
 j1      = $7EAD
 exl     = $7E40
 EXSH    = $7800
-PBUF    = $7700
+PBUF    = $7C40
 '''
 
 ENGINE_ASM = r'''
@@ -101,7 +101,50 @@ nhd1:     LDA dicf
           BEQ nhd
           LDA #DICB
           STA $016F
-nhd:      LDA lmode
+nhd:      LDX wfx
+          BEQ nhs
+          LDA $A7
+          ORA $AA
+          ORA $AD
+          BNE nhs
+          LDA $0183           ; 3 = list window still open (lower rows on the 2nd nametable)
+          CMP #3
+          BEQ nhs
+          LDA #0
+          STA wfx
+          CPX winr0
+          BCC nhs
+          CPX winr1
+          BCS nhs
+          STX winr1
+          TXA
+          ASL A
+          ASL A
+          ASL A
+          ADC #10
+          STA winen
+nhs:      LDA mgfl            ; map menu: reprint it after the spell list has closed
+          BEQ nht
+          LDA $2B
+          CMP #15
+          BNE nht
+          LDA $A7
+          ORA $AA
+          BNE nht
+          LDA $0183
+          CMP #3
+          BEQ nht
+          LDX $37
+          INX
+          BNE nht
+          STX mgfl
+          LDA $3D
+          CMP #$4A
+          BNE nht
+          STX $3B
+          STX $3C
+          STX $37
+nht:      LDA lmode
           BEQ nhm
           CMP $2B
           BNE nh0
@@ -125,7 +168,7 @@ TitOam:   .db $57,$C0,$00,$B2,$57,$C1,$00,$BA,$57,$C2,$00,$C2,$57,$C3,$00,$CE,$5
 
 NmiPost:  LDA titf
           BEQ npo
-          LDA #$F8
+          LDA #$FC
           STA $5123
 npo:      RTS
 
@@ -230,7 +273,27 @@ tcl3:     STA $37
           RTS
 
 ; ---- flush line buffers to PPU queue and ExRAM ----
-FlushLine: JSR $C808
+; game packets already queued this frame must not reset the attributes of text queued after them
+PsPre:    LDA $0600
+          BEQ psp_x
+          STA qlen0
+          LDA #0
+          STA psf
+          JMP psq3
+psp_x:    RTS
+psf     = $7F48
+FlushLine: JSR PsPre
+          LDY $38             ; blank cells: mark 1 = keep an existing font attribute (no 1-frame garbage)
+          DEY
+fm0:      LDA exl,Y
+          ORA $0127,Y
+          ORA $0140,Y
+          BNE fm1
+          LDA #1
+          STA exl,Y
+fm1:      DEY
+          BPL fm0
+          JSR $C808
           STX fx
           JSR $D9E7
           LDX fx
@@ -290,8 +353,13 @@ ExLine:   STX e5
           STA $01
           LDY #0
 el1:      LDA exl,Y
+          BEQ el3
+          CMP #1
           BNE el2
-          LDA e6
+          LDA ($00),Y
+          CMP #FONTB
+          BCS el2
+el3:      LDA e6
 el2:      STA ($0E),Y
           STA ($00),Y
           INY
@@ -386,6 +454,36 @@ wa_g:     LDA winr0
           STA lwr1
           JMP RowCombos
 wa_q:     RTS
+; WinFill: like WinAdd but keeps the current range, filling the gap (lists draw their bottom row first)
+WinFill:  STA w0
+          STX w1
+          LDA winr0
+          CMP #$FF
+          BEQ wf_a
+          LDA winr1
+          CMP w0
+          BCS wf_b
+          CLC
+          ADC #1
+          STA w0
+          LDA wfx             ; remember the range to go back to when the list closes
+          BNE wf_a
+          LDA winr1
+          STA wfx
+          BNE wf_a
+wf_b:     LDA w1
+          CMP winr0
+          BCS wf_a
+          LDX winr0
+          DEX
+          STX w1
+wf_a:     LDA w0
+          LDX w1
+          JMP WinAdd
+; Spell list opened from the battle menu ($3D=$5B). The right-hand pane saves/restores tiles but not
+; our attributes, so erase the menu text under it first and reprint the menu after the windows close.
+mgfl    = $7F49
+wfx     = $7F4B
 ; RowInit: row p4 -> exsh=0, ExRAM=0, rowcombo=0
 RowInit:  JSR RowPtr
           LDY #31
@@ -593,8 +691,9 @@ psq1:     LDA PNQ,X
           LDA #0
           STA $0600,X
           STA pnl
-psq2:
-          LDA $00
+psq2:     LDA #1
+          STA psf
+psq3:     LDA $00
           PHA
           LDA $01
           PHA
@@ -602,8 +701,10 @@ psq2:
           PHA
           LDA $0F
           PHA
+          LDA psf
+          BEQ psq4
           JSR RowCombos
-          LDA winr0
+psq4:     LDA winr0
           CMP #$FF
           BNE ps_go
           JMP ps_x
@@ -617,6 +718,8 @@ ps_pk1:
           STX ps0
           LDA $0601,X
           BMI ps_nx
+          ORA #$80
+          STA $0601,X
           AND #$04
           STA p2
           LDA $0603,X
@@ -669,6 +772,14 @@ ps_in:    TAX
           LDA ($00),Y
           CMP #FONTB
           BCC ps_n
+          LDA ps0             ; blank tiles keep the font attribute (tile 0 is empty in every font bank),
+          CLC                 ; otherwise the old text flashes as garbage for one frame
+          ADC psl
+          SEC
+          SBC p3
+          TAX
+          LDA $0604,X
+          BEQ ps_n
           LDA p5
           STA ($00),Y
           STA ($0E),Y
@@ -1463,6 +1574,29 @@ NameB:    STY no_y
           STA nt_lo
           LDA #>SNAMEB
           STA nt_hi
+          JMP NmRun
+; spell list pages 2-4: the game draws names with its own routine ($BF1A)
+NameC:    TYA
+          ORA #$80
+          STA no_y
+          LDA $02
+          PHA
+          LDA $03
+          PHA
+          JSR NmPre
+          JSR $BF1A
+          JSR NmPost
+          PLA
+          STA $03
+          PLA
+          STA $02
+          LDX nx0
+          LDA $0600,X
+          STA $04
+          LDA #<SNAMEB
+          STA nt_lo
+          LDA #>SNAMEB
+          STA nt_hi
 NmRun:    JSR NameOut
           ; restore regs/zp
           LDX #4
@@ -2027,7 +2161,18 @@ kr4:      LDA winr0
           BEQ kr6
 kr5:      LDA krow
           LDX krow
-          JSR WinAdd
+          JSR WinFill
+          LDX kq              ; WinFill clobbers the row pointers
+          LDA $0602,X
+          STA $00
+          STA $0E
+          LDA $0603,X
+          AND #3
+          CLC
+          ADC #>EXSH
+          STA $01
+          ADC #$E4
+          STA $0F
 kr6:      LDX krow
           LDA rowcombo,X
           STA kt
@@ -2191,13 +2336,42 @@ IrqSetup: LDA $30
           LDA #$01
           JSR IrqEn
 ipr1:     RTS
-; fast mirroring set for queue upload (A=0..3, keep X,Y)
-SetMirQ:  STX qmx
+; PPU queue upload, replaces $C7CC: sets $2000/mirroring only when they change, so that the
+; sprite DMA that follows still ends inside vblank
+QUp:      LDA $2002
+          LDX #0
+          LDA #$FF
+          STA qlf
+          BNE qu1
+qu0:      LDA $0601,X
+          AND #7
+          CMP qlf
+          BEQ qu2
+          STA qlf
+          STX qmx
           TAX
+          AND #4
+          STA $2000
           LDA mirtab,X
           STA $5105
           LDX qmx
-          RTS
+qu2:      LDA $0603,X
+          STA $2006
+          LDA $0602,X
+          STA $2006
+qu3:      LDA $0604,X
+          STA $2007
+          INX
+          DEY
+          BNE qu3
+          INX
+          INX
+          INX
+          INX
+qu1:      LDY $0600,X
+          BNE qu0
+          JMP QHook
+qlf = $7F4A
 qmx = $7ECC
 ; defer palette upload one frame when the update queue is big (vblank overrun)
 QPal:
@@ -2253,7 +2427,53 @@ QTH = 40
 
 ENGINE_ASM += r'''
 ; ---- title screen prompt (rows 4 and 6, cols 4..10) ----
-TitleTxt: LDA #<tblob
+SpellTxt: LDY #2
+          BNE Cold
+TitleTxt: LDY #0
+; call rarely used code kept in bank 14 ($9A00), Y = selector
+Cold:     LDA $8000
+          PHA
+          LDA #14
+          JSR MapBank
+          JSR $9A00
+          PLA
+          JMP MapBank
+'''
+
+# 6번 뱅크 빈 공간($BFAA~)에 두는 코드
+BANK6_ASM = r'''
+MagOpen:  JSR $A6D5
+          LDY #1
+          JMP Cold
+MagIdle:  LDA mgfl
+          BEQ mi_x
+          LDA $A7
+          ORA $AA
+          BNE mi_x
+          STA mgfl
+          LDA $3D
+          CMP #$5B
+          BNE mi_x
+          LDA $37
+          CMP #$FF
+          BNE mi_x
+          LDA #0
+          STA $3B
+          STA $3C
+          STA $37
+mi_x:     LDA #$5B
+          CMP $3D
+          RTS
+'''
+
+# 14번 뱅크 $9A00: 드물게 쓰는 코드
+COLD_ASM = r'''
+          TYA
+          BEQ TitCold
+          DEY
+          BEQ MagClr
+          JMP SpellC
+TitCold:  LDA #<tblob
           STA $00
           LDA #>tblob
           STA $01
@@ -2285,5 +2505,149 @@ tt3:      STA EXSH+$C4,X
           INX
           CPX #7
           BCC tt1
+          RTS
+MagClr:   LDX #0
+          LDA $2B
+          CMP #8
+          BEQ mo_0
+          CMP #15             ; same list opened from the map menu ($3D=$4A)
+          BNE mo_x
+          LDX #6
+mo_0:     STX p2
+          LDA #1
+          STA mgfl
+          JSR $C808
+          CPX #24
+          BCS mo_x
+          LDY p2
+          LDA mo_e,Y
+          STA p2
+mo_2:     LDA mo_n,Y
+          STA $0600,X
+          STA p3
+          LDA mo_f,Y
+          STA $0601,X
+          LDA mo_l,Y
+          STA $0602,X
+          LDA mo_h,Y
+          STA $0603,X
+          LDA #0
+mo_3:     STA $0604,X
+          INX
+          DEC p3
+          BNE mo_3
+          INX
+          INX
+          INX
+          INX
+          INY
+          CPY p2
+          BCC mo_2
+          LDA #0
+          STA $0600,X
+mo_x:     RTS
+mo_n:     .db 8,8,8,8,2,2,15,15,15,15
+mo_f:     .db 0,0,0,0,4,4,0,0,0,0
+mo_l:     .db $B3,$D3,$F3,$13,$AE,$AF,$AD,$CD,$ED,$0D
+mo_h:     .db $21,$21,$21,$22,$21,$21,$21,$21,$21,$22
+mo_e:     .db 6,0,0,0,0,0,10
+; summoning chant: $00 = low byte of the original packet list ($E5/$F4/$03)
+SpellC:   LDY #0
+          LDA $00
+          CMP #$E5
+          BEQ sp_0
+          INY
+          CMP #$F4
+          BEQ sp_0
+          INY
+sp_0:     LDA spl,Y
+          STA $02
+          LDA sph,Y
+          STA $03
+          LDY #0
+          LDA ($02),Y
+          STA p0              ; cells
+          INY
+          LDA ($02),Y
+          STA p1              ; address inside the nametable
+          STA $00
+          STA $0E
+          INY
+          LDA ($02),Y
+          STA p2
+          CLC
+          ADC #>EXSH
+          STA $01
+          LDA p2
+          CLC
+          ADC #$5C
+          STA $0F
+          JSR $C808
+          LDY #3
+          JSR sp_row
+          LDA p1
+          CLC
+          ADC #32
+          STA p1
+          BCC sp_1
+          INC p2
+sp_1:     JSR sp_row
+          LDA #0
+          STA $0600,X
+          ; attributes: both rows
+          LDA $02
+          CLC
+          ADC p0
+          BCC sp_2
+          INC $03
+          CLC
+sp_2:     ADC p0
+          BCC sp_3
+          INC $03
+          CLC
+sp_3:     ADC #3
+          STA $02
+          BCC sp_4
+          INC $03
+sp_4:     LDX #2
+sp_5:     LDY #0
+sp_6:     LDA ($02),Y
+          BEQ sp_7
+          STA ($00),Y
+          STA ($0E),Y
+sp_7:     INY
+          CPY p0
+          BCC sp_6
+          LDA $00
+          CLC
+          ADC #32
+          STA $00
+          STA $0E
+          BCC sp_8
+          INC $01
+          INC $0F
+sp_8:     DEX
+          BNE sp_5
+          RTS
+sp_row:   LDA p0
+          STA $0600,X
+          STA p3
+          LDA #$80
+          STA $0601,X
+          LDA p1
+          STA $0602,X
+          LDA p2
+          ORA #$20
+          STA $0603,X
+sp_r1:    LDA ($02),Y
+          STA $0604,X
+          INY
+          INX
+          DEC p3
+          BNE sp_r1
+          INX
+          INX
+          INX
+          INX
           RTS
 '''
